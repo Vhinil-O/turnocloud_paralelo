@@ -4,6 +4,9 @@ export default defineNuxtConfig({
   nitro: {
     preset: 'static'
   },
+  routeRules: {
+    '/operador': { prerender: false }
+  },
   runtimeConfig: {
     public: {
       apiBase: 'http://localhost:3001'

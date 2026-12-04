@@ -1,3 +1,7 @@
+<script setup lang="ts">
+const { isAuthenticated, sessionLabel, logout } = useOperatorAuth();
+</script>
+
 <template>
   <div class="layout">
     <header class="navbar">
@@ -13,6 +17,18 @@
         <nav class="nav-links">
           <NuxtLink to="/" class="nav-link">Solicitar Turno</NuxtLink>
           <NuxtLink to="/monitor" class="nav-link">Monitor Público</NuxtLink>
+
+          <template v-if="isAuthenticated">
+            <NuxtLink to="/operador" class="nav-link">Panel Operador</NuxtLink>
+            <span class="session-pill">{{ sessionLabel }}</span>
+            <button type="button" class="nav-logout-btn" @click="logout">
+              Cerrar Sesión
+            </button>
+          </template>
+
+          <NuxtLink v-else to="/login" class="nav-link nav-link-access">
+            Acceso Personal
+          </NuxtLink>
         </nav>
       </div>
     </header>
@@ -87,7 +103,9 @@ body {
 
 .nav-links {
   display: flex;
+  align-items: center;
   gap: 0.75rem;
+  flex-wrap: wrap;
 }
 
 .nav-link {
@@ -104,6 +122,39 @@ body {
 .nav-link.router-link-active {
   background-color: #2563eb;
   color: #ffffff;
+}
+
+.nav-link-access {
+  color: #94a3b8;
+  border: 1px solid #334155;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.85rem;
+}
+
+.session-pill {
+  background-color: #1e293b;
+  color: #93c5fd;
+  border: 1px solid #334155;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+}
+
+.nav-logout-btn {
+  background-color: #dc2626;
+  color: #ffffff;
+  border: none;
+  padding: 0.48rem 0.9rem;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.nav-logout-btn:hover {
+  background-color: #b91c1c;
 }
 
 .main-container {
