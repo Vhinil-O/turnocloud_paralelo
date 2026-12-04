@@ -8,4 +8,12 @@ export class OperatorsService {
     );
     return result.rows;
   }
+
+  async getById(id: number): Promise<Operator | null> {
+    const result = await pool.query(
+      'SELECT * FROM operators WHERE id = $1 AND active = true LIMIT 1',
+      [id]
+    );
+    return result.rows[0] ?? null;
+  }
 }

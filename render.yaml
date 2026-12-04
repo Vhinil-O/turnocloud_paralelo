@@ -20,3 +20,7 @@ services:
         fromDatabase:
           name: turnocloud-db
           property: connectionString
+      - key: OPERATOR_ACCESS_KEY
+        value: "1234"
+      - key: ADMIN_MASTER_KEY
+        value: "ADMIN-2026"

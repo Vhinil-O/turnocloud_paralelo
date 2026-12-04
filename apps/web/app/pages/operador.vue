@@ -2,6 +2,10 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import type { Operator, TicketStatus, TicketWithService } from '@turnocloud/shared';
 
+definePageMeta({
+  middleware: ['auth']
+});
+
 type StatusFilter = 'todos' | TicketStatus;
 
 interface FetchErrorShape {
@@ -40,6 +44,8 @@ const FILTER_OPTIONS: ReadonlyArray<{ value: StatusFilter; label: string }> = [
 const config = useRuntimeConfig();
 const apiBase = config.public.apiBase;
 
+const { session, sessionLabel, clearSession, logout } = useOperatorAuth();
+
 const operators = ref<Operator[]>([]);
 const selectedOperatorId = ref<number | null>(null);
 const tickets = ref<TicketWithService[]>([]);
@@ -55,6 +61,10 @@ const actionMessage = ref<string>('');
 const statusFilter = ref<StatusFilter>('todos');
 
 let pollingTimer: ReturnType<typeof setInterval> | null = null;
+
+const isOperatorRole = computed<boolean>(
+  () => session.value?.role === 'operador' && session.value.operator_id !== null
+);
 
 // Regla crítica: localizar el turno activo por ID de operador, nunca por índice de arreglo
 const activeTicket = computed<TicketWithService | null>(() => {
@@ -131,12 +141,19 @@ const formatTime = (isoDate: string | null): string => {
   });
 };
 
+const getAuthHeaders = (): Record<string, string> => ({
+  'x-operator-key': session.value?.token ?? ''
+});
+
 const fetchOperators = async () => {
   loadingOperators.value = true;
   try {
     const data = await $fetch<Operator[]>(`${apiBase}/api/operators`);
     operators.value = data;
-    if (data.length > 0 && selectedOperatorId.value === null) {
+    const assignedOperatorId = session.value?.operator_id ?? null;
+    if (isOperatorRole.value && assignedOperatorId !== null) {
+      selectedOperatorId.value = Number(assignedOperatorId);
+    } else if (data.length > 0 && selectedOperatorId.value === null) {
       selectedOperatorId.value = Number(data[0]!.id);
     }
   } catch (err) {
@@ -177,6 +194,7 @@ const handleCallNext = async () => {
   try {
     const response = await $fetch<CallNextResponse>(`${apiBase}/api/tickets/next`, {
       method: 'POST',
+      headers: getAuthHeaders(),
       body: {
         operator_id: Number(selectedOperatorId.value)
       }
@@ -192,6 +210,12 @@ const handleCallNext = async () => {
   } catch (err: unknown) {
     const fetchErr = err as FetchErrorShape;
     const status = fetchErr.statusCode ?? fetchErr.status ?? fetchErr.response?.status;
+
+    if (status === 401) {
+      clearSession();
+      await navigateTo('/login');
+      return;
+    }
 
     if (status === 409) {
       actionError.value =
@@ -223,6 +247,7 @@ const handleUpdateStatus = async (newStatus: 'atendido' | 'cancelado') => {
   try {
     await $fetch<TicketWithService>(`${apiBase}/api/tickets/${targetTicketId}/status`, {
       method: 'PATCH',
+      headers: getAuthHeaders(),
       body: {
         status: newStatus,
         operator_id: Number(selectedOperatorId.value)
@@ -237,6 +262,14 @@ const handleUpdateStatus = async (newStatus: 'atendido' | 'cancelado') => {
     await fetchTickets();
   } catch (err: unknown) {
     const fetchErr = err as FetchErrorShape;
+    const status = fetchErr.statusCode ?? fetchErr.status ?? fetchErr.response?.status;
+
+    if (status === 401) {
+      clearSession();
+      await navigateTo('/login');
+      return;
+    }
+
     actionError.value =
       fetchErr.data?.error || 'No se pudo actualizar el estado del turno. Intenta nuevamente.';
     await fetchTickets();
@@ -246,6 +279,10 @@ const handleUpdateStatus = async (newStatus: 'atendido' | 'cancelado') => {
 };
 
 onMounted(() => {
+  const assignedOperatorId = session.value?.operator_id ?? null;
+  if (isOperatorRole.value && assignedOperatorId !== null) {
+    selectedOperatorId.value = Number(assignedOperatorId);
+  }
   fetchOperators();
   fetchTickets();
   pollingTimer = setInterval(fetchTickets, POLLING_INTERVAL_MS);
@@ -270,6 +307,10 @@ onUnmounted(() => {
       </div>
 
       <div class="header-controls">
+        <div v-if="sessionLabel" class="session-badge">
+          Sesión: {{ sessionLabel }}
+        </div>
+
         <div v-if="lastUpdated" class="sync-badge">
           Sincronizado: {{ lastUpdated }}
         </div>
@@ -280,7 +321,7 @@ onUnmounted(() => {
             id="operatorSelect"
             v-model.number="selectedOperatorId"
             class="selector-input"
-            :disabled="loadingOperators || operators.length === 0"
+            :disabled="loadingOperators || operators.length === 0 || isOperatorRole"
           >
             <option v-if="operators.length === 0" :value="null">
               {{ loadingOperators ? 'Cargando ventanillas...' : 'Sin ventanillas activas' }}
@@ -290,6 +331,10 @@ onUnmounted(() => {
             </option>
           </select>
         </div>
+
+        <button type="button" class="btn-logout" @click="logout">
+          Cerrar Sesión
+        </button>
       </div>
     </header>
 
@@ -486,8 +531,17 @@ onUnmounted(() => {
 .header-controls {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
+}
+
+.session-badge {
+  background-color: #dbeafe;
+  color: #1e40af;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
 }
 
 .sync-badge {
@@ -525,6 +579,28 @@ onUnmounted(() => {
   outline: none;
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.selector-input:disabled {
+  background-color: #f1f5f9;
+  color: #475569;
+  cursor: not-allowed;
+}
+
+.btn-logout {
+  background-color: #0f172a;
+  color: #ffffff;
+  border: none;
+  padding: 0.58rem 1rem;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-logout:hover {
+  background-color: #334155;
 }
 
 .alert-warning {

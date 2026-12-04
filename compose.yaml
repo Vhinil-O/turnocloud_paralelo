@@ -30,6 +30,8 @@ services:
     environment:
       PORT: 3001
       DATABASE_URL: postgresql://turnocloud:turnocloud_pass@db:5432/turnocloud_db
+      OPERATOR_ACCESS_KEY: ${OPERATOR_ACCESS_KEY:-1234}
+      ADMIN_MASTER_KEY: ${ADMIN_MASTER_KEY:-ADMIN-2026}
     depends_on:
       db:
         condition: service_healthy
