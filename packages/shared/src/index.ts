@@ -65,3 +65,20 @@ export interface UpdateTicketStatusDTO {
   operator_id?: number;
   notes?: string;
 }
+
+export type AuthRole = 'operador' | 'admin';
+
+export interface LoginCredentialsDTO {
+  mode: AuthRole;
+  operator_id?: number;
+  access_code: string;
+}
+
+export interface AuthSession {
+  role: AuthRole;
+  operator_id: number | null;
+  operator_name: string;
+  window_number: string | null;
+  token: string;
+  authenticated_at: string;
+}
