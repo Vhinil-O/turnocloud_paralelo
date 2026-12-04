@@ -13,6 +13,7 @@
         <nav class="nav-links">
           <NuxtLink to="/" class="nav-link">Solicitar Turno</NuxtLink>
           <NuxtLink to="/monitor" class="nav-link">Monitor Público</NuxtLink>
+          <NuxtLink to="/operador" class="nav-link">Panel Operador</NuxtLink>
         </nav>
       </div>
     </header>
